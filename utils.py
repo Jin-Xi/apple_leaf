@@ -253,11 +253,13 @@ get std and mean  未测试正确性
 def getstdAndMean(imgPath, dataFrame):
     CROP_SIZE = 224
     data = []
-    for fileName in tqdm.tqdm_notebook(dataFrame['image_id'], miniters=256):
+    for fileName in tqdm(dataFrame['image_id'], miniters=256):
         img = cv2.imread(imgPath + fileName)
         data.append(cv2.resize(img, (CROP_SIZE, CROP_SIZE)))
-    data = np.array(data, np.float32) / 255
-    means = []
+    data = np.array(data, np.float32) / 255.0
+    means = np.mean(data, axis=(0, 1, 2))
+    stds = np.std(data, axis=(0, 1, 2))
+    return means, stds
     stdevs = []
     for i in range(3):
         pixels = data[:, :, :, i].ravel()
