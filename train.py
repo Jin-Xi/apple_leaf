@@ -13,6 +13,7 @@ from torch.autograd import Variable
 from torch.cuda.amp import GradScaler
 
 import datetime
+import argparse
 from utils import RunningMean, split_dataset_pytorch
 import utils
 from tqdm import tqdm
@@ -33,7 +34,8 @@ model_dict = {
     'densenet161': densenet161_finetune,
     'densenet201': densenet201_finetune,
     'xception': xception_finetune,
-    'inceotionv4': inceptionv4_finetune,
+    'inceotionv4': inceptionv4_finetune,  # backward-compatible typo key
+    'inceptionv4': inceptionv4_finetune,
     'inceptionv2': inceptionresnetv2_finetune,
     'nasnet': nasnet_finetune,
     'nasnetmobile': nasnetmobile,
@@ -43,20 +45,20 @@ model_dict = {
 }
 
 
-def train(epochNum, model_name='resnet18'):
+def train(epochNum, model_name='resnet18', image_root='./apple_leaf_disease', batch_size=128, image_size=224):
     # 初始化tensorboad
     date = str(datetime.date.today())
     # 创建 /log/日期/InceptionResnet的组织形式  不同模型需要修改不同名称
     writer = SummaryWriter('./log/' + date + '/' + model_name + '/')
     #
-    NB_CLASS = 5
-    BATCH_SIZE = 128
-    IMAGE_SIZE = 224  # 不同模型修改不同的Size
-    IMAGE_ROOT = './apple_leaf_disease'
+    BATCH_SIZE = batch_size
+    IMAGE_SIZE = image_size
+    IMAGE_ROOT = image_root
     validation_split = .2
 
     dataset = Apple_leaf_dataset(img_root=IMAGE_ROOT, transform=preprocess(normalize=normalize_torch,
                                                                            image_size=IMAGE_SIZE))
+    NB_CLASS = dataset.num_class
 
     train_dataloader, val_dataloader = split_dataset_pytorch(dataset, batch_size=BATCH_SIZE, validation_split=validation_split, random_seed=random_seed)
 
@@ -72,7 +74,6 @@ def train(epochNum, model_name='resnet18'):
     lr = 1e-4
     optimizer_warming = torch.optim.Adam(model.fresh_params(), lr=lr, amsgrad=True, weight_decay=1e-4)
     optimizer_training = torch.optim.Adam(model.parameters(), lr=lr)
-    scheduler_warming = torch.optim.lr_scheduler.MultiStepLR(optimizer=optimizer_training, milestones=[20, 30, 40], gamma=0.1)
     for epoch in range(epochNum):
         print('Epoch {}/{}'.format(epoch, epochNum - 1))
         print('-' * 10)
@@ -158,9 +159,11 @@ def train(epochNum, model_name='resnet18'):
 
 
 if __name__ == '__main__':
-    # model_list = ['resnet34', 'resnet50', 'resnet101', 'resnet152', 'densenet121', 'densenet161', 'densenet201',
-    #               'xception', 'inceotionv4', 'inceptionv2', 'nasnet', 'nasnetmobile', 'mobilenet', 'googlenet',
-    #               'shufflenet']
-    # for model_name in model_list:
-    #     train(100, model_name)
-    train(100, "googlenet")
+    parser = argparse.ArgumentParser(description='Train apple leaf disease classifier')
+    parser.add_argument('--model', type=str, default='googlenet', choices=sorted(model_dict.keys()))
+    parser.add_argument('--epochs', type=int, default=100)
+    parser.add_argument('--data-root', type=str, default='./apple_leaf_disease')
+    parser.add_argument('--batch-size', type=int, default=128)
+    parser.add_argument('--image-size', type=int, default=224)
+    args = parser.parse_args()
+    train(args.epochs, args.model, args.data_root, args.batch_size, args.image_size)
